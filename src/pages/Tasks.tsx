@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Plus, Clock, User, MessageSquare } from "lucide-react";
+import { sendNotification } from "@/lib/notifications";
+import { Plus, Clock, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -30,10 +31,10 @@ const priorityBadge: Record<string, string> = {
 };
 
 export default function Tasks() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ title: "", description: "", priority: "medium", project_id: "", due_date: "" });
+  const [form, setForm] = useState({ title: "", description: "", priority: "medium", project_id: "", due_date: "", assigned_to: "" });
 
   const { data: tasks = [] } = useQuery({
     queryKey: ["tasks"],
@@ -53,8 +54,18 @@ export default function Tasks() {
     },
   });
 
+  const { data: teamMembers = [] } = useQuery({
+    queryKey: ["team_members_select"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("profiles").select("id, full_name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
   const createTask = useMutation({
     mutationFn: async () => {
+      const assignTo = form.assigned_to || user?.id;
       const { error } = await supabase.from("tasks").insert({
         title: form.title,
         description: form.description,
@@ -62,14 +73,26 @@ export default function Tasks() {
         project_id: form.project_id,
         due_date: form.due_date || null,
         created_by: user?.id,
-        assigned_to: user?.id,
+        assigned_to: assignTo,
       });
       if (error) throw error;
+
+      // Notify assignee if different from creator
+      if (assignTo && assignTo !== user?.id) {
+        const projectName = projects.find((p) => p.id === form.project_id)?.name;
+        sendNotification({
+          type: "task_assigned",
+          user_id: assignTo,
+          task_title: form.title,
+          project_name: projectName || "",
+          actor_name: profile?.full_name || "Someone",
+        });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       setOpen(false);
-      setForm({ title: "", description: "", priority: "medium", project_id: "", due_date: "" });
+      setForm({ title: "", description: "", priority: "medium", project_id: "", due_date: "", assigned_to: "" });
       toast.success("Task created!");
     },
     onError: (e: any) => toast.error(e.message),
@@ -79,6 +102,18 @@ export default function Tasks() {
     mutationFn: async ({ id, status }: { id: string; status: TaskStatus }) => {
       const { error } = await supabase.from("tasks").update({ status }).eq("id", id);
       if (error) throw error;
+
+      // Find the task and notify assignee
+      const task = tasks.find((t) => t.id === id);
+      if (task && task.assigned_to && task.assigned_to !== user?.id) {
+        sendNotification({
+          type: "task_updated",
+          user_id: task.assigned_to,
+          task_id: id,
+          task_title: task.title,
+          actor_name: profile?.full_name || "Someone",
+        });
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tasks"] }),
     onError: (e: any) => toast.error(e.message),
@@ -117,9 +152,7 @@ export default function Tasks() {
                 <Select value={form.project_id} onValueChange={(v) => setForm({ ...form, project_id: v })}>
                   <SelectTrigger><SelectValue placeholder="Select project" /></SelectTrigger>
                   <SelectContent>
-                    {projects.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                    ))}
+                    {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -130,6 +163,15 @@ export default function Tasks() {
               <div className="space-y-2">
                 <Label>Description</Label>
                 <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Assign To</Label>
+                <Select value={form.assigned_to} onValueChange={(v) => setForm({ ...form, assigned_to: v })}>
+                  <SelectTrigger><SelectValue placeholder="Assign to..." /></SelectTrigger>
+                  <SelectContent>
+                    {teamMembers.map((m) => <SelectItem key={m.id} value={m.id}>{m.full_name || m.id}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -167,23 +209,13 @@ export default function Tasks() {
                   <h3 className="text-sm font-semibold font-display">{col.title}</h3>
                   <span className="text-xs text-muted-foreground ml-auto">{colTasks.length}</span>
                 </div>
-
                 <Droppable droppableId={col.id}>
                   {(provided, snapshot) => (
-                    <div
-                      ref={provided.innerRef}
-                      {...provided.droppableProps}
-                      className={`space-y-2 min-h-[200px] rounded-lg p-2 transition-colors ${snapshot.isDraggingOver ? "bg-accent/5" : "bg-transparent"}`}
-                    >
+                    <div ref={provided.innerRef} {...provided.droppableProps} className={`space-y-2 min-h-[200px] rounded-lg p-2 transition-colors ${snapshot.isDraggingOver ? "bg-accent/5" : "bg-transparent"}`}>
                       {colTasks.map((task, idx) => (
                         <Draggable key={task.id} draggableId={task.id} index={idx}>
                           {(prov, snap) => (
-                            <Card
-                              ref={prov.innerRef}
-                              {...prov.draggableProps}
-                              {...prov.dragHandleProps}
-                              className={`p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-shadow ${snap.isDragging ? "shadow-lg ring-1 ring-accent/30" : ""}`}
-                            >
+                            <Card ref={prov.innerRef} {...prov.draggableProps} {...prov.dragHandleProps} className={`p-3 space-y-2.5 cursor-grab active:cursor-grabbing transition-shadow ${snap.isDragging ? "shadow-lg ring-1 ring-accent/30" : ""}`}>
                               <div className="flex items-start justify-between">
                                 <span className="text-xs text-muted-foreground">{(task as any).projects?.name || "—"}</span>
                                 <Badge variant="secondary" className={`${priorityBadge[task.priority]} text-[10px]`}>{task.priority}</Badge>
