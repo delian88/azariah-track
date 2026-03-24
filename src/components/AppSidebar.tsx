@@ -10,6 +10,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
+import logo from "@/assets/logo.png";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   Sidebar,
@@ -54,9 +55,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="border-r-0">
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-lg bg-sidebar-primary flex items-center justify-center shrink-0">
-            <span className="text-sidebar-primary-foreground font-display font-bold text-sm">A</span>
-          </div>
+          <img src={logo} alt="Azariah Management Group" className="h-9 w-9 rounded-lg object-contain shrink-0" />
           {!collapsed && (
             <div className="flex flex-col">
               <span className="text-sm font-semibold text-sidebar-accent-foreground font-display">Azariah</span>
