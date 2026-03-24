@@ -3,7 +3,7 @@ import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 serve(async (req) => {
@@ -29,11 +29,12 @@ serve(async (req) => {
       });
     }
 
+    // Port 587 uses STARTTLS (connect plain, then upgrade) — tls must be false
     const client = new SMTPClient({
       connection: {
         hostname: SMTP_HOST,
         port: SMTP_PORT,
-        tls: true,
+        tls: false,
         auth: {
           username: SMTP_USER,
           password: SMTP_PASS,
@@ -50,6 +51,8 @@ serve(async (req) => {
     });
 
     await client.close();
+
+    console.log(`Email sent successfully to ${to}`);
 
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
