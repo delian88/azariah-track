@@ -40,7 +40,8 @@ export default function Team() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {members.map((m) => {
-            const role = m.user_roles?.[0]?.role || "team_member";
+            const userRoles = m.user_roles as any[];
+            const role = userRoles?.[0]?.role || "team_member";
             const initials = m.full_name
               ? m.full_name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
               : "??";
