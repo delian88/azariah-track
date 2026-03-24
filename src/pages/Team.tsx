@@ -20,9 +20,15 @@ export default function Team() {
   const { data: members = [], isLoading } = useQuery({
     queryKey: ["team_members"],
     queryFn: async () => {
-      const { data: profiles, error } = await supabase.from("profiles").select("*, user_roles(role)");
-      if (error) throw error;
-      return profiles;
+      const { data: profiles, error: pErr } = await supabase.from("profiles").select("*");
+      if (pErr) throw pErr;
+      const { data: roles, error: rErr } = await supabase.from("user_roles").select("*");
+      if (rErr) throw rErr;
+      
+      return profiles.map((p) => ({
+        ...p,
+        role: roles.find((r) => r.user_id === p.id)?.role || "team_member",
+      }));
     },
   });
 
@@ -40,8 +46,6 @@ export default function Team() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {members.map((m) => {
-            const userRoles = m.user_roles as any[];
-            const role = userRoles?.[0]?.role || "team_member";
             const initials = m.full_name
               ? m.full_name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
               : "??";
@@ -57,8 +61,8 @@ export default function Team() {
                       <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                         <Mail className="h-3 w-3" />{m.email}
                       </p>
-                      <Badge variant="secondary" className={`${roleBadge[role]} mt-2 text-[10px]`}>
-                        {roleLabel[role]}
+                      <Badge variant="secondary" className={`${roleBadge[m.role]} mt-2 text-[10px]`}>
+                        {roleLabel[m.role]}
                       </Badge>
                     </div>
                   </div>
