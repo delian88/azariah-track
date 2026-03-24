@@ -1,119 +1,145 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, AreaChart, Area } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Download } from "lucide-react";
-
-const completionData = [
-  { week: "W1", completed: 18, created: 22 },
-  { week: "W2", completed: 25, created: 20 },
-  { week: "W3", completed: 22, created: 28 },
-  { week: "W4", completed: 30, created: 24 },
-  { week: "W5", completed: 28, created: 26 },
-  { week: "W6", completed: 35, created: 30 },
-];
-
-const teamPerformance = [
-  { name: "Sarah K.", completed: 42, onTime: 95 },
-  { name: "Mike T.", completed: 38, onTime: 88 },
-  { name: "Alex R.", completed: 35, onTime: 92 },
-  { name: "Emily W.", completed: 30, onTime: 85 },
-  { name: "John D.", completed: 28, onTime: 90 },
-];
-
-const projectProgress = [
-  { month: "Jan", website: 20, mobile: 10, api: 40, migration: 0 },
-  { month: "Feb", website: 45, mobile: 25, api: 65, migration: 15 },
-  { month: "Mar", website: 72, mobile: 45, api: 90, migration: 30 },
-];
 
 export default function Reports() {
+  const { data: tasks = [] } = useQuery({
+    queryKey: ["tasks_reports"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("tasks").select("*, profiles:assigned_to(full_name)");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: projects = [] } = useQuery({
+    queryKey: ["projects_reports"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("projects").select("*");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const statusData = [
+    { name: "To Do", count: tasks.filter((t) => t.status === "todo").length },
+    { name: "In Progress", count: tasks.filter((t) => t.status === "in_progress").length },
+    { name: "In Review", count: tasks.filter((t) => t.status === "in_review").length },
+    { name: "Done", count: tasks.filter((t) => t.status === "done").length },
+  ];
+
+  // Group by assignee
+  const assigneeCounts: Record<string, { name: string; total: number; done: number }> = {};
+  tasks.forEach((t) => {
+    const name = (t as any).profiles?.full_name || "Unassigned";
+    if (!assigneeCounts[name]) assigneeCounts[name] = { name, total: 0, done: 0 };
+    assigneeCounts[name].total++;
+    if (t.status === "done") assigneeCounts[name].done++;
+  });
+  const teamPerformance = Object.values(assigneeCounts);
+
+  const hasData = tasks.length > 0;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold font-display">Reports & Analytics</h1>
-          <p className="text-muted-foreground text-sm mt-1">Track progress and team performance</p>
-        </div>
-        <Button variant="outline" size="sm">
-          <Download className="h-4 w-4 mr-2" />
-          Export CSV
-        </Button>
+      <div>
+        <h1 className="text-2xl font-bold font-display">Reports & Analytics</h1>
+        <p className="text-muted-foreground text-sm mt-1">Track progress and team performance</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="animate-fade-in">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-display">Task Completion Trend</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={240}>
-              <AreaChart data={completionData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="week" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
-                <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
-                <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "var(--radius)", fontSize: 12 }} />
-                <Area type="monotone" dataKey="completed" stroke="hsl(var(--success))" fill="hsl(var(--success) / 0.15)" strokeWidth={2} />
-                <Area type="monotone" dataKey="created" stroke="hsl(var(--accent))" fill="hsl(var(--accent) / 0.1)" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+      {!hasData ? (
+        <p className="text-muted-foreground text-sm text-center py-12">No data yet. Create projects and tasks to see reports.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card className="animate-fade-in">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-display">Tasks by Status</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={240}>
+                  <BarChart data={statusData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                    <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                    <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "var(--radius)", fontSize: 12 }} />
+                    <Bar dataKey="count" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
 
-        <Card className="animate-fade-in">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-display">Project Progress</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={240}>
-              <LineChart data={projectProgress}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
-                <YAxis tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
-                <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "var(--radius)", fontSize: 12 }} />
-                <Line type="monotone" dataKey="website" stroke="hsl(var(--accent))" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="mobile" stroke="hsl(var(--info))" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="api" stroke="hsl(var(--success))" strokeWidth={2} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="migration" stroke="hsl(var(--destructive))" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="animate-fade-in">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base font-display">Team Performance</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b">
-                  <th className="text-left py-3 font-medium text-muted-foreground">Team Member</th>
-                  <th className="text-center py-3 font-medium text-muted-foreground">Tasks Completed</th>
-                  <th className="text-center py-3 font-medium text-muted-foreground">On-Time Rate</th>
-                  <th className="text-center py-3 font-medium text-muted-foreground">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {teamPerformance.map((m) => (
-                  <tr key={m.name} className="border-b last:border-0">
-                    <td className="py-3 font-medium">{m.name}</td>
-                    <td className="py-3 text-center">{m.completed}</td>
-                    <td className="py-3 text-center">{m.onTime}%</td>
-                    <td className="py-3 text-center">
-                      <Badge variant={m.onTime >= 90 ? "default" : "secondary"} className={m.onTime >= 90 ? "bg-success/10 text-success" : "bg-accent/10 text-accent"}>
-                        {m.onTime >= 90 ? "Excellent" : "Good"}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Card className="animate-fade-in">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-display">Project Summary</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="text-center p-4 bg-secondary rounded-lg">
+                    <p className="text-2xl font-bold">{projects.length}</p>
+                    <p className="text-xs text-muted-foreground">Total Projects</p>
+                  </div>
+                  <div className="text-center p-4 bg-secondary rounded-lg">
+                    <p className="text-2xl font-bold">{tasks.length}</p>
+                    <p className="text-xs text-muted-foreground">Total Tasks</p>
+                  </div>
+                  <div className="text-center p-4 bg-secondary rounded-lg">
+                    <p className="text-2xl font-bold text-success">{tasks.filter((t) => t.status === "done").length}</p>
+                    <p className="text-xs text-muted-foreground">Completed</p>
+                  </div>
+                  <div className="text-center p-4 bg-secondary rounded-lg">
+                    <p className="text-2xl font-bold text-destructive">{tasks.filter((t) => t.status !== "done" && t.due_date && t.due_date < new Date().toISOString().split("T")[0]).length}</p>
+                    <p className="text-xs text-muted-foreground">Overdue</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
-        </CardContent>
-      </Card>
+
+          <Card className="animate-fade-in">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base font-display">Team Performance</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {teamPerformance.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-6">No assigned tasks yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left py-3 font-medium text-muted-foreground">Team Member</th>
+                        <th className="text-center py-3 font-medium text-muted-foreground">Total Tasks</th>
+                        <th className="text-center py-3 font-medium text-muted-foreground">Completed</th>
+                        <th className="text-center py-3 font-medium text-muted-foreground">Completion Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {teamPerformance.map((m) => {
+                        const rate = m.total > 0 ? Math.round((m.done / m.total) * 100) : 0;
+                        return (
+                          <tr key={m.name} className="border-b last:border-0">
+                            <td className="py-3 font-medium">{m.name}</td>
+                            <td className="py-3 text-center">{m.total}</td>
+                            <td className="py-3 text-center">{m.done}</td>
+                            <td className="py-3 text-center">
+                              <Badge variant="secondary" className={rate >= 75 ? "bg-success/10 text-success" : rate >= 50 ? "bg-accent/10 text-accent" : "bg-muted text-muted-foreground"}>
+                                {rate}%
+                              </Badge>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
