@@ -3,7 +3,8 @@ import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 serve(async (req) => {
@@ -12,9 +13,6 @@ serve(async (req) => {
   }
 
   try {
-    const SMTP_HOST = Deno.env.get("SMTP_HOST");
-    if (!SMTP_HOST) throw new Error("SMTP_HOST is not configured");
-    const SMTP_PORT = parseInt(Deno.env.get("SMTP_PORT") || "587");
     const SMTP_USER = Deno.env.get("SMTP_USER");
     if (!SMTP_USER) throw new Error("SMTP_USER is not configured");
     const SMTP_PASS = Deno.env.get("SMTP_PASS");
@@ -29,12 +27,12 @@ serve(async (req) => {
       });
     }
 
-    // Port 587 uses STARTTLS (connect plain, then upgrade) — tls must be false
+    // Use port 465 with direct TLS — edge runtime does not support STARTTLS upgrade
     const client = new SMTPClient({
       connection: {
-        hostname: SMTP_HOST,
-        port: SMTP_PORT,
-        tls: false,
+        hostname: "smtp.gmail.com",
+        port: 465,
+        tls: true,
         auth: {
           username: SMTP_USER,
           password: SMTP_PASS,
