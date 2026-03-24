@@ -55,7 +55,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" className="border-r-0">
       <SidebarHeader className="p-4">
         <div className="flex items-center gap-3">
-          <img src={logo} alt="Azariah Management Group" className="h-12 w-12 object-contain shrink-0" />
+          <img src={logo} alt="Azariah Management Group" className="h-16 w-16 object-contain shrink-0" />
         </div>
       </SidebarHeader>
 
