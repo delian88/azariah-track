@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import logo from "@/assets/logo.png";
 import { toast } from "sonner";
 
 export default function Auth() {
@@ -42,9 +43,7 @@ export default function Auth() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto h-12 w-12 rounded-xl bg-accent flex items-center justify-center mb-2">
-            <span className="text-accent-foreground font-display font-bold text-lg">A</span>
-          </div>
+          <img src={logo} alt="Azariah Management Group" className="mx-auto h-20 w-20 object-contain mb-2" />
           <CardTitle className="font-display text-xl">
             {isForgot ? "Reset Password" : "Welcome Back"}
           </CardTitle>
